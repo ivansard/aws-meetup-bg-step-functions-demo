@@ -1,0 +1,35 @@
+{
+  "Comment": "Acquire semaphore — atomic UpdateItem with conditional increment. Express workflow. Ref: https://github.com/aws-samples/aws-stepfunctions-examples/tree/main/sam/app-control-concurrency-with-dynamodb Ref: https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_UpdateItem.html",
+  "StartAt": "AcquireSemaphore",
+  "States": {
+    "AcquireSemaphore": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::dynamodb:updateItem",
+      "Parameters": {
+        "TableName.$": "$.tableName",
+        "Key": {
+          "semaphore_id": { "S.$": "$.semaphoreId" }
+        },
+        "UpdateExpression": "SET current_count = current_count + :one",
+        "ConditionExpression": "attribute_exists(semaphore_id) AND current_count < :limit",
+        "ExpressionAttributeValues": {
+          ":one": { "N": "1" },
+          ":limit": { "N.$": "States.Format('{}', $.limit)" }
+        },
+        "ReturnValues": "UPDATED_NEW"
+      },
+      "Retry": [
+        {
+          "ErrorEquals": ["DynamoDB.ConditionalCheckFailedException"],
+          "Comment": "Jittered backoff — avoids thundering herd when many executions wake at the same time.",
+          "IntervalSeconds": 1,
+          "MaxAttempts": 20,
+          "BackoffRate": 2.0,
+          "JitterStrategy": "FULL"
+        }
+      ],
+      "ResultPath": "$.acquireResult",
+      "End": true
+    }
+  }
+}

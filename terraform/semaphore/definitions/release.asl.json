@@ -1,0 +1,31 @@
+{
+  "Comment": "Release semaphore — atomic conditional decrement. Express workflow. Ref: https://github.com/aws-samples/aws-stepfunctions-examples/tree/main/sam/app-control-concurrency-with-dynamodb Ref: https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_UpdateItem.html",
+  "StartAt": "ReleaseSemaphore",
+  "States": {
+    "ReleaseSemaphore": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::dynamodb:updateItem",
+      "Parameters": {
+        "TableName.$": "$.tableName",
+        "Key": {
+          "semaphore_id": { "S.$": "$.semaphoreId" }
+        },
+        "UpdateExpression": "SET current_count = current_count - :one",
+        "ConditionExpression": "current_count > :zero",
+        "ExpressionAttributeValues": {
+          ":one": { "N": "1" },
+          ":zero": { "N": "0" }
+        }
+      },
+      "Retry": [
+        {
+          "ErrorEquals": ["DynamoDB.ConditionalCheckFailedException"],
+          "IntervalSeconds": 1,
+          "MaxAttempts": 3,
+          "BackoffRate": 2.0
+        }
+      ],
+      "End": true
+    }
+  }
+}

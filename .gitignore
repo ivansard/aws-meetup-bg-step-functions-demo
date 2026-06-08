@@ -1,0 +1,19 @@
+# Terraform
+**/.terraform/
+*.tfstate
+*.tfstate.backup
+*.tfstate.lock.info
+.terraform.lock.hcl
+*.tfvars
+!*.tfvars.example
+
+# Node
+node_modules/
+*.zip
+
+# AWS credentials / environment
+.env
+.envrc
+
+# macOS
+.DS_Store

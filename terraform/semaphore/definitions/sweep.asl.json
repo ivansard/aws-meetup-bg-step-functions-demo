@@ -1,0 +1,34 @@
+{
+  "Comment": "Sweep workflow — reclaims leaked semaphore locks. Express workflow. Runs every N minutes via EventBridge Scheduler. Ref: https://github.com/aws-samples/aws-stepfunctions-examples/tree/main/sam/app-control-concurrency-with-dynamodb",
+  "StartAt": "ResetLeakedLocks",
+  "States": {
+    "ResetLeakedLocks": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::dynamodb:updateItem",
+      "Comment": "Simple reset for demo — resets current_count to 0 if it is non-zero. Production would scan per-execution lock entries and decrement only those past their TTL.",
+      "Parameters": {
+        "TableName.$": "$.tableName",
+        "Key": {
+          "semaphore_id": { "S.$": "$.semaphoreId" }
+        },
+        "UpdateExpression": "SET current_count = :zero",
+        "ConditionExpression": "current_count > :zero",
+        "ExpressionAttributeValues": {
+          ":zero": { "N": "0" }
+        }
+      },
+      "Catch": [
+        {
+          "ErrorEquals": ["DynamoDB.ConditionalCheckFailedException"],
+          "Comment": "Counter is already 0 — no leaked locks to reclaim.",
+          "Next": "NoLocksToReclaim"
+        }
+      ],
+      "End": true
+    },
+    "NoLocksToReclaim": {
+      "Type": "Pass",
+      "End": true
+    }
+  }
+}

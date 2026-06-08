@@ -1,0 +1,8 @@
+# Copy this file to demo.tfvars and fill in your values.
+# demo.tfvars is gitignored — never commit it.
+
+aws_region             = "eu-central-1"
+concurrency_limit      = 2
+lock_ttl_minutes       = 5
+log_level              = "ERROR"
+sweep_schedule_minutes = 5

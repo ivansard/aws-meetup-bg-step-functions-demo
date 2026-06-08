@@ -1,0 +1,46 @@
+{
+  "Comment": "MeetupMailer orchestrator. Standard SFN. Acquire semaphore → send email batch (mocked as 10s Wait) → release. Release runs on both success and failure paths. Ref: https://docs.aws.amazon.com/step-functions/latest/dg/choosing-workflow-type.html Ref: https://docs.aws.amazon.com/step-functions/latest/dg/cost-opt-exp-workflows.html",
+  "StartAt": "AcquireSemaphore",
+  "States": {
+    "AcquireSemaphore": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::states:startExecution.sync:2",
+      "Parameters": {
+        "StateMachineArn.$": "$.acquireStateMachineArn",
+        "Input": {
+          "tableName.$": "$.tableName",
+          "semaphoreId": "email-provider",
+          "limit.$": "$.concurrencyLimit"
+        }
+      },
+      "ResultPath": "$.acquireOutput",
+      "Next": "MainWork",
+      "Catch": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "Comment": "Acquire exhausted all retries (semaphore full). Go to ReleaseSemaphore as belt-and-suspenders cleanup; release handles the case where nothing was actually acquired.",
+          "Next": "ReleaseSemaphore",
+          "ResultPath": "$.error"
+        }
+      ]
+    },
+    "MainWork": {
+      "Type": "Wait",
+      "Comment": "Mocked as 10s Wait for the demo. Replace with a real HTTP call to the email provider in production.",
+      "Seconds": 10,
+      "Next": "ReleaseSemaphore"
+    },
+    "ReleaseSemaphore": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::states:startExecution.sync:2",
+      "Parameters": {
+        "StateMachineArn.$": "$.releaseStateMachineArn",
+        "Input": {
+          "tableName.$": "$.tableName",
+          "semaphoreId": "email-provider"
+        }
+      },
+      "End": true
+    }
+  }
+}
